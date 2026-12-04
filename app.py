@@ -682,13 +682,22 @@ with st.sidebar:
     # Advanced settings
     with st.expander("⚙️ Advanced Settings"):
         # Temperature slider
+        # Claude models no longer accept a temperature setting, so we grey
+        # out (disable) the slider when the Anthropic provider is selected.
+        # It still works for OpenAI and the local server.
+        temperature_unsupported = (provider == "Anthropic")
         temperature = st.slider(
             "🌡️ Temperature",
             min_value=0.0,
             max_value=1.0,
             value=st.session_state.temperature,
             step=0.1,
-            help="How creative should the AI be?",
+            help=(
+                "Not supported by current Claude models - Claude uses its default."
+                if temperature_unsupported
+                else "How creative should the AI be?"
+            ),
+            disabled=temperature_unsupported,
             key="temperature_slider"
         )
         if temperature != st.session_state.temperature:
@@ -841,10 +850,16 @@ def get_anthropic_response(messages: list, model: str, temperature: float, max_t
                 "content": msg["content"]
             })
 
+        # NOTE: We intentionally do NOT send "temperature" to Anthropic.
+        # Since Anthropic Python SDK 1.0, temperature/top_p/top_k were removed
+        # from messages.create() (passing them raises a TypeError), and the
+        # current Claude API version rejects them with a 400 error. Claude now
+        # always uses its default sampling settings. The "temperature" argument
+        # is still accepted by this function so all three providers share the
+        # same function signature, but it is ignored here.
         response = client.messages.create(
             model=model,
             max_tokens=max_tokens,
-            temperature=temperature,
             messages=anthropic_messages
         )
 
